@@ -1,0 +1,904 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TalaAlerta AI • CNN + BFS + A* + Algoritmo Genético</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --bg: #eef2f0;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #dce4df;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 3rem; }
+
+    /* Navbar */
+    .navbar {
+      background: linear-gradient(135deg, #052e16 0%, #064e3b 55%, #0f766e 100%);
+      color: white;
+      padding: 1.25rem 2rem;
+      box-shadow: 0 4px 16px rgba(5, 46, 22, 0.22);
+    }
+    .nav-container {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.9rem; }
+    .brand-icon {
+      width: 46px; height: 46px;
+      background: rgba(255,255,255,0.14);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 12px;
+      display: grid; place-items: center;
+      font-size: 1.5rem;
+    }
+    .brand h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
+    .brand p { font-size: 0.82rem; color: #a7f3d0; }
+
+    .model-badge {
+      padding: 0.45rem 0.95rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: rgba(0,0,0,0.25);
+      border: 1px solid rgba(255,255,255,0.15);
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #fbbf24; }
+    .dot.ready { background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+
+    /* Contenedor y Grids */
+    .container { max-width: 1280px; margin: 1.75rem auto; padding: 0 1.5rem; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.25rem;
+    }
+    @media (max-width: 1120px) { .grid-3 { grid-template-columns: 1fr; } }
+    @media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface);
+      border-radius: 18px;
+      padding: 1.4rem;
+      border: 1px solid var(--border);
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.05);
+      display: flex;
+      flex-direction: column;
+    }
+    .card-title {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 0.85rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .badge-algo {
+      font-size: 0.7rem;
+      padding: 0.25rem 0.6rem;
+      border-radius: 6px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+    .badge-uninformed { background: #fef3c7; color: #92400e; }
+    .badge-informed { background: #ccfbf1; color: #115e59; }
+    .badge-evolutionary { background: #ede9fe; color: #5b21b6; }
+    .badge-cnn { background: #e0f2fe; color: #075985; }
+
+    /* Dropzone */
+    .dropzone {
+      display: block;
+      border: 2px dashed #4ade80;
+      border-radius: 14px;
+      padding: 1.5rem 1rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      background: #f0fdf4;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--primary);
+      background: #dcfce7;
+      transform: translateY(-1px);
+    }
+    .preview-box {
+      margin-top: 1rem;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #0f172a;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      max-height: 240px;
+    }
+    .preview-box img { max-width: 100%; max-height: 240px; object-fit: contain; }
+
+    /* Resultado CNN */
+    .result-banner {
+      padding: 0.95rem 1.15rem;
+      border-radius: 12px;
+      margin-bottom: 1rem;
+      border-left: 5px solid var(--primary);
+      background: #f0fdfa;
+    }
+    .result-banner.danger { background: #fef2f2; border-left-color: var(--danger); }
+    .result-banner.warning { background: #fffbeb; border-left-color: var(--warning); }
+    .result-banner.success { background: #f0fdf4; border-left-color: var(--success); }
+    .result-header { font-weight: 700; font-size: 0.98rem; margin-bottom: 0.25rem; }
+    .result-desc { font-size: 0.84rem; color: #334155; line-height: 1.4; }
+    .confidence-pill {
+      display: inline-block;
+      margin-top: 0.5rem;
+      padding: 0.2rem 0.55rem;
+      background: white;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      border: 1px solid rgba(0,0,0,0.08);
+    }
+
+    .bar-row { margin-bottom: 0.55rem; }
+    .bar-info { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.2rem; }
+    .bar-track { width: 100%; height: 7px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--primary); border-radius: 999px; transition: width 0.35s ease; }
+
+    /* =========================================================
+       DISEÑO VISUAL DE BOSQUE TOPOGRÁFICO (BFS + A*)
+       ========================================================= */
+    .map-toolbar {
+      background: linear-gradient(135deg, #064e3b 0%, #0f5132 100%);
+      color: #ecfdf5;
+      border-radius: 16px;
+      padding: 1rem 1.4rem;
+      margin-bottom: 1.25rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      box-shadow: 0 6px 18px rgba(6, 78, 59, 0.16);
+    }
+    .legend-inline { display: flex; gap: 0.9rem; flex-wrap: wrap; font-size: 0.78rem; color: #d1fae5; }
+    .legend-item { display: flex; align-items: center; gap: 0.35rem; background: rgba(0,0,0,0.2); padding: 0.25rem 0.55rem; border-radius: 999px; }
+
+    .forest-frame {
+      background: radial-gradient(circle at top left, #14532d, #052e16);
+      padding: 10px;
+      border-radius: 16px;
+      box-shadow: inset 0 2px 10px rgba(0,0,0,0.45), 0 6px 14px rgba(5, 46, 22, 0.18);
+      border: 2px solid #166534;
+      width: fit-content;
+      margin: 0 auto 0.9rem auto;
+      position: relative;
+    }
+
+    .grid-map {
+      display: grid;
+      grid-template-columns: repeat(8, 36px);
+      grid-template-rows: repeat(8, 36px);
+      gap: 3px;
+      background-image: radial-gradient(rgba(134, 239, 172, 0.12) 1px, transparent 1px);
+      background-size: 12px 12px;
+      border-radius: 10px;
+    }
+
+    .cell {
+      width: 36px; height: 36px;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+      cursor: pointer;
+      user-select: none;
+      position: relative;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    .cell:hover {
+      transform: scale(1.1);
+      z-index: 5;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+    }
+
+    .cell-sendero {
+      background: linear-gradient(145deg, #22c55e 0%, #16a34a 100%);
+      box-shadow: inset 0 -2px 0 #15803d;
+    }
+    .cell-maleza {
+      background: linear-gradient(145deg, #3f6212 0%, #365314 100%);
+      box-shadow: inset 0 -2px 0 #1a2e05;
+    }
+    .cell-obstaculo {
+      background: linear-gradient(145deg, #1e3a8a 0%, #0f172a 100%);
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.6);
+      cursor: not-allowed;
+    }
+
+    .cell-tag {
+      position: absolute;
+      bottom: 1px;
+      right: 3px;
+      font-size: 0.56rem;
+      font-weight: 800;
+      padding: 0 3px;
+      border-radius: 3px;
+      background: rgba(0,0,0,0.55);
+      color: #fff;
+      line-height: 1.2;
+    }
+
+    .cell-bfs-1 {
+      background: linear-gradient(145deg, #ea580c 0%, #c2410c 100%) !important;
+      box-shadow: 0 0 8px rgba(234, 88, 12, 0.7), inset 0 -2px 0 #7c2d12 !important;
+    }
+    .cell-bfs-2 {
+      background: linear-gradient(145deg, #f59e0b 0%, #d97706 100%) !important;
+      box-shadow: inset 0 -2px 0 #92400e !important;
+    }
+    .cell-bfs-3 {
+      background: linear-gradient(145deg, #eab308 0%, #ca8a04 100%) !important;
+      box-shadow: inset 0 -2px 0 #854d0e !important;
+    }
+
+    .cell-ruta {
+      background: linear-gradient(145deg, #10b981 0%, #059669 100%) !important;
+      box-shadow: 0 0 0 2px #fde047, inset 0 0 8px rgba(254, 240, 138, 0.45) !important;
+    }
+
+    .cell-inicio {
+      background: linear-gradient(145deg, #2563eb 0%, #1d4ed8 100%) !important;
+      box-shadow: 0 0 0 2px #93c5fd !important;
+    }
+
+    @keyframes pulseTarget {
+      0%, 100% { box-shadow: 0 0 0 2px #fecaca, 0 0 10px #ef4444; }
+      50% { box-shadow: 0 0 0 3px #ffffff, 0 0 16px #dc2626; }
+    }
+    .cell-meta {
+      background: linear-gradient(145deg, #ef4444 0%, #b91c1c 100%) !important;
+      animation: pulseTarget 1.8s infinite;
+      z-index: 4;
+    }
+
+    .controls-row {
+      display: flex;
+      gap: 0.6rem;
+      align-items: center;
+      margin-bottom: 0.85rem;
+      flex-wrap: wrap;
+      font-size: 0.8rem;
+    }
+    .controls-row input, .controls-row select {
+      padding: 0.35rem 0.55rem;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-weight: 700;
+      font-size: 0.8rem;
+    }
+    .btn {
+      padding: 0.42rem 0.8rem;
+      background: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 7px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--primary-dark); }
+
+    .stats-box {
+      margin-top: auto;
+      padding: 0.75rem;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.78rem;
+      line-height: 1.5;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.6rem;
+      margin-bottom: 0.8rem;
+    }
+    .metric-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 0.6rem 0.7rem;
+    }
+    .metric-box span { display: block; font-size: 0.7rem; color: var(--muted); font-weight: 600; }
+    .metric-box strong { font-size: 1.02rem; color: var(--text); }
+
+    .ga-log {
+      margin-top: auto;
+      background: #0f172a;
+      color: #a7f3d0;
+      font-family: monospace;
+      font-size: 0.73rem;
+      padding: 0.7rem;
+      border-radius: 10px;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="navbar">
+    <div class="nav-container">
+      <div class="brand">
+        <div class="brand-icon">🌲</div>
+        <div>
+          <h1>TalaAlerta AI</h1>
+          <p>Visión Artificial (CNN) + Búsqueda No Informada (BFS) + Heurística (A*) + Evolutiva (AG)</p>
+        </div>
+      </div>
+      <div class="model-badge">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">Cargando modelo CNN...</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- SECCIÓN 1: RED NEURONAL CONVOLUCIONAL -->
+    <section class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>1. Captura de Corteza</span>
+          <span class="badge-algo badge-cnn">Entrada Tensor 224×224</span>
+        </div>
+
+        <label class="dropzone" id="dropzone" for="fileInput">
+          <div style="font-size: 1.75rem; margin-bottom: 0.25rem;">📷</div>
+          <p style="font-weight: 600; font-size: 0.9rem;">Subir o arrastrar fotografía forestal</p>
+          <span style="font-size: 0.75rem; color: var(--muted);">Formatos: JPG, PNG o WEBP</span>
+        </label>
+        <input type="file" id="fileInput" accept="image/*" style="position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden;" />
+
+        <div class="preview-box" id="previewBox" style="display: none;">
+          <img id="previewImg" alt="Muestra forestal" />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>2. Diagnóstico Neuronal (MobileNetV2)</span>
+          <span style="font-size: 0.76rem; color: var(--muted);" id="inferenceTime"></span>
+        </div>
+
+        <div id="resultContainer">
+          <div class="result-banner">
+            <div class="result-header">Esperando fotografía para inferencia</div>
+            <div class="result-desc">Al clasificar una imagen, los 3 motores de búsqueda (BFS, A* y Algoritmo Genético) recalcularán automáticamente el escenario sanitario.</div>
+          </div>
+        </div>
+
+        <div id="barsContainer"></div>
+      </div>
+    </section>
+
+    <!-- BARRA DE CONTEXTO DEL SECTOR FORESTAL -->
+    <div class="map-toolbar">
+      <div>
+        <strong style="font-size: 0.92rem;">🌲 Reserva Forestal Interactiva (8×8 Hectáreas)</strong>
+        <p style="font-size: 0.78rem; color: #a7f3d0;">Haz clic sobre cualquier pino (🌲) o árbol denso (🌳) en los mapas para mover el foco de infección (🎯).</p>
+      </div>
+      <div class="legend-inline">
+        <div class="legend-item">🏕️ Base</div>
+        <div class="legend-item">🎯 Brote</div>
+        <div class="legend-item">🌲 Pino (g=1)</div>
+        <div class="legend-item">🌳 Bosque Denso (g=3)</div>
+        <div class="legend-item">🌊 Río/Barranca</div>
+      </div>
+    </div>
+
+    <!-- SECCIÓN 2: LOS 3 ALGORITMOS DE BÚSQUEDA -->
+    <section class="grid-3">
+
+      <!-- 1. BÚSQUEDA NO INFORMADA: BFS -->
+      <div class="card">
+        <div class="card-title">
+          <span>3. Propagación de Plaga</span>
+          <span class="badge-algo badge-uninformed">No Informada • BFS</span>
+        </div>
+        <p style="font-size: 0.78rem; color: var(--muted); margin-bottom: 0.75rem;">
+          <strong>Búsqueda en Anchura (FIFO):</strong> Explora por niveles concéntricos (anillos de días) qué árboles vecinos corren riesgo de contagio sin usar heurística.
+        </p>
+
+        <div class="controls-row">
+          <label for="bfsDays">Horizonte (días/niveles):</label>
+          <select id="bfsDays">
+            <option value="1">1 día (Nivel 1)</option>
+            <option value="2" selected>2 días (Niveles 1–2)</option>
+            <option value="3">3 días (Niveles 1–3)</option>
+            <option value="4">4 días (Niveles 1–4)</option>
+          </select>
+        </div>
+
+        <div class="forest-frame">
+          <div class="grid-map" id="bfsMap"></div>
+        </div>
+
+        <div class="stats-box" id="bfsStats"></div>
+      </div>
+
+      <!-- 2. BÚSQUEDA INFORMADA / HEURÍSTICA: A* -->
+      <div class="card">
+        <div class="card-title">
+          <span>4. Ruta Óptima de Brigada</span>
+          <span class="badge-algo badge-informed">Informada • A*</span>
+        </div>
+        <p style="font-size: 0.78rem; color: var(--muted); margin-bottom: 0.75rem;">
+          <strong>Heurística Manhattan:</strong> Minimiza <em>f(n) = g(n) + h(n)</em> desde la estación (🏕️) hasta el brote (🎯), rodeando ríos (🌊) y maleza densa (🌳).
+        </p>
+
+        <div class="controls-row" style="justify-content: space-between;">
+          <span style="color: var(--muted);">Pinos: <strong>g=1</strong> | Denso: <strong>g=3</strong></span>
+          <button class="btn" id="resetPosBtn">Reiniciar Posición</button>
+        </div>
+
+        <div class="forest-frame">
+          <div class="grid-map" id="astarMap"></div>
+        </div>
+
+        <div class="stats-box" id="astarStats"></div>
+      </div>
+
+      <!-- 3. BÚSQUEDA EVOLUTIVA: ALGORITMO GENÉTICO -->
+      <div class="card">
+        <div class="card-title">
+          <span>5. Asignación de Recursos</span>
+          <span class="badge-algo badge-evolutionary">Evolutiva • Genético</span>
+        </div>
+        <p style="font-size: 0.78rem; color: var(--muted); margin-bottom: 0.75rem;">
+          <strong>Algoritmo Genético (60 gen.):</strong> Evoluciona soluciones mediante selección por torneo, cruce y mutación combinando la salida CNN, los árboles en riesgo (BFS) y el costo de acceso (A*).
+        </p>
+
+        <div class="controls-row">
+          <label for="budgetInput">Presupuesto (créditos):</label>
+          <input type="number" id="budgetInput" value="140" min="40" max="600" style="width: 75px;" />
+          <button class="btn" id="runGaBtn">Evolucionar</button>
+        </div>
+
+        <div class="metrics-grid" id="gaMetrics"></div>
+
+        <div class="ga-log" id="gaLog"></div>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    const CLASES = ['Arbol_sano', 'Etapa_Avanzada', 'Fondo_Vacio', 'Plaga_Barrenador', 'Plaga_Escarabajo'];
+
+    const INFO_CLASES = {
+      Arbol_sano: { titulo: 'Árbol Sano', desc: 'Corteza íntegra sin signos de plaga. Mantener monitoreo preventivo.', gravedad: 0.2 },
+      Etapa_Avanzada: { titulo: 'Daño en Etapa Avanzada', desc: 'Necrosis severa y desprendimiento de corteza. Intervención urgente.', gravedad: 1.0 },
+      Fondo_Vacio: { titulo: 'Muestra No Válida', desc: 'No se detecta tronco enfocado. Repetir captura a 40 cm.', gravedad: 0.1 },
+      Plaga_Barrenador: { titulo: 'Plaga: Barrenador', desc: 'Orificios circulares y expulsión de aserrín. Requiere control biológico.', gravedad: 0.85 },
+      Plaga_Escarabajo: { titulo: 'Plaga: Escarabajo Descortezador', desc: 'Grumos de resina y galerías subcorticales. Alerta sanitaria alta.', gravedad: 0.95 }
+    };
+
+    const MAPA_TERRENO = [
+      [1, 1, 1, 3, 3, 1, 1, 1],
+      [1, 99, 1, 3, 99, 1, 3, 1],
+      [1, 99, 1, 1, 99, 1, 3, 1],
+      [1, 1, 3, 1, 1, 1, 99, 1],
+      [3, 3, 99, 99, 3, 1, 1, 1],
+      [1, 1, 1, 3, 3, 3, 99, 1],
+      [1, 99, 1, 1, 1, 3, 1, 1],
+      [1, 1, 1, 3, 1, 1, 1, 1]
+    ];
+
+    const baseGuardabosques = { x: 0, y: 0 };
+    let arbolObjetivo = { x: 5, y: 4 };
+
+    let model = null;
+    let currentClase = 'Plaga_Escarabajo';
+    let currentProb = 0.92;
+    let arbolesRiesgoBFS = 0;
+    let costoRutaAStar = 10;
+
+    // =========================================================
+    // 1. RED NEURONAL CONVOLUCIONAL (TENSORFLOW.JS)
+    // =========================================================
+    async function initModel() {
+      try {
+        model = await tf.loadLayersModel('./tfjs_model/model.json');
+        tf.tidy(() => model.predict(tf.zeros([1, 224, 224, 3])));
+        document.getElementById('statusDot').classList.add('ready');
+        document.getElementById('statusText').textContent = 'CNN Activa + 3 Algoritmos de Búsqueda';
+        renderBars([0, 0, 0, 0, 0]);
+      } catch (e) {
+        document.getElementById('statusText').textContent = 'Error cargando modelo';
+        console.error(e);
+      }
+    }
+
+    async function predictImage(imgEl) {
+      if (!model) return;
+      const t0 = performance.now();
+      const probs = tf.tidy(() => {
+        const tensor = tf.browser.fromPixels(imgEl)
+          .resizeBilinear([224, 224])
+          .toFloat()
+          .div(255.0)
+          .expandDims(0);
+        return model.predict(tensor).dataSync();
+      });
+
+      document.getElementById('inferenceTime').textContent = `Tiempo: ${Math.round(performance.now() - t0)} ms`;
+
+      const ranked = CLASES.map((name, i) => ({ name, prob: probs[i] })).sort((a, b) => b.prob - a.prob);
+      currentClase = ranked[0].name;
+      currentProb = ranked[0].prob;
+      const pct = Math.round(currentProb * 100);
+      const info = INFO_CLASES[currentClase];
+
+      const bannerType = pct < 85 ? 'warning' : (currentClase === 'Arbol_sano' ? 'success' : 'danger');
+      document.getElementById('resultContainer').innerHTML = `
+        <div class="result-banner ${bannerType}">
+          <div class="result-header">ESTADO: ${info.titulo.toUpperCase()}</div>
+          <div class="result-desc">${info.desc}</div>
+          <div class="confidence-pill">Certidumbre CNN: ${pct}%</div>
+        </div>
+      `;
+
+      renderBars(ranked.map(r => r.prob), ranked.map(r => r.name));
+      actualizarPipelineBusqueda();
+    }
+
+    function renderBars(probs, names = CLASES) {
+      document.getElementById('barsContainer').innerHTML = names.map((name, i) => {
+        const v = Math.round(probs[i] * 100);
+        return `
+          <div class="bar-row">
+            <div class="bar-info"><span>${name}</span><span>${v}%</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${v}%"></div></div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================
+    // 2. BÚSQUEDA NO INFORMADA: BFS (BÚSQUEDA EN ANCHURA)
+    // =========================================================
+    function ejecutarBFS() {
+      const maxDias = Number(document.getElementById('bfsDays').value);
+      const filas = MAPA_TERRENO.length, cols = MAPA_TERRENO[0].length;
+      const esSano = currentClase === 'Arbol_sano' || currentClase === 'Fondo_Vacio';
+
+      let cola = [{ x: arbolObjetivo.x, y: arbolObjetivo.y, nivel: 0 }];
+      let visitados = new Map();
+      visitados.set(`${arbolObjetivo.x},${arbolObjetivo.y}`, 0);
+
+      let nodosExpandidos = 0;
+
+      if (!esSano) {
+        while (cola.length > 0) {
+          const actual = cola.shift();
+          nodosExpandidos++;
+
+          if (actual.nivel < maxDias) {
+            for (const [dx, dy] of [[0,1], [1,0], [0,-1], [-1,0]]) {
+              const nx = actual.x + dx, ny = actual.y + dy;
+              const key = `${nx},${ny}`;
+              if (nx < 0 || ny < 0 || nx >= cols || ny >= filas) continue;
+              if (MAPA_TERRENO[ny][nx] === 99 || visitados.has(key)) continue;
+
+              visitados.set(key, actual.nivel + 1);
+              cola.push({ x: nx, y: ny, nivel: actual.nivel + 1 });
+            }
+          }
+        }
+      }
+
+      arbolesRiesgoBFS = Math.max(0, visitados.size - 1);
+
+      const mapEl = document.getElementById('bfsMap');
+      mapEl.innerHTML = '';
+      for (let y = 0; y < 8; y++) {
+        for (let x = 0; x < 8; x++) {
+          const cell = document.createElement('div');
+          const val = MAPA_TERRENO[y][x];
+          const key = `${x},${y}`;
+          const nivel = visitados.get(key);
+
+          cell.className = 'cell ' + (val === 99 ? 'cell-obstaculo' : val === 3 ? 'cell-maleza' : 'cell-sendero');
+          let icono = val === 99 ? '🌊' : val === 3 ? '🌳' : '🌲';
+          let badge = '';
+
+          if (nivel && nivel > 0) {
+            cell.classList.add(nivel === 1 ? 'cell-bfs-1' : nivel === 2 ? 'cell-bfs-2' : 'cell-bfs-3');
+            icono = nivel === 1 ? '🔥' : '🍂';
+            badge = `<span class="cell-tag">D${nivel}</span>`;
+          }
+
+          if (x === baseGuardabosques.x && y === baseGuardabosques.y) {
+            cell.classList.add('cell-inicio');
+            icono = '🏕️';
+          }
+          if (x === arbolObjetivo.x && y === arbolObjetivo.y) {
+            cell.classList.add('cell-meta');
+            icono = '🎯';
+            badge = '';
+          }
+
+          cell.innerHTML = `${icono}${badge}`;
+          cell.title = val === 99 ? 'Río/Barranca (Bloqueado)' : `Sector (${x},${y}) - Clic para mover brote`;
+          cell.onclick = () => moverObjetivo(x, y);
+          mapEl.appendChild(cell);
+        }
+      }
+
+      document.getElementById('bfsStats').innerHTML = esSano
+        ? `<strong>Estado:</strong> Sin propagación activa (${currentClase}).<br><strong>Nodos en frontera:</strong> 0 hectáreas.`
+        : `<strong>Hectáreas en riesgo (${maxDias} días):</strong> ${arbolesRiesgoBFS} zonas<br><strong>Nodos expandidos FIFO:</strong> ${nodosExpandidos} | <strong>Factor ramificación:</strong> ≤ 4`;
+    }
+
+    // =========================================================
+    // 3. BÚSQUEDA INFORMADA / HEURÍSTICA: ALGORITMO A*
+    // =========================================================
+    function ejecutarAStar() {
+      const filas = MAPA_TERRENO.length, cols = MAPA_TERRENO[0].length;
+      const h = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+
+      let abiertos = [{
+        x: baseGuardabosques.x,
+        y: baseGuardabosques.y,
+        g: 0,
+        h: h(baseGuardabosques, arbolObjetivo),
+        f: h(baseGuardabosques, arbolObjetivo),
+        padre: null
+      }];
+      let cerrados = new Set();
+      let nodosExplorados = 0;
+      let solucion = null;
+
+      while (abiertos.length > 0) {
+        abiertos.sort((a, b) => a.f - b.f);
+        const actual = abiertos.shift();
+        nodosExplorados++;
+
+        if (actual.x === arbolObjetivo.x && actual.y === arbolObjetivo.y) {
+          const ruta = [];
+          let curr = actual;
+          while (curr) { ruta.unshift({ x: curr.x, y: curr.y }); curr = curr.padre; }
+          solucion = { ruta, costoG: actual.g, nodosExplorados };
+          break;
+        }
+
+        cerrados.add(`${actual.x},${actual.y}`);
+
+        for (const [dx, dy] of [[0,1], [1,0], [0,-1], [-1,0]]) {
+          const nx = actual.x + dx, ny = actual.y + dy;
+          if (nx < 0 || ny < 0 || nx >= cols || ny >= filas) continue;
+          if (MAPA_TERRENO[ny][nx] === 99 || cerrados.has(`${nx},${ny}`)) continue;
+
+          const gNuevo = actual.g + MAPA_TERRENO[ny][nx];
+          const hNuevo = h({ x: nx, y: ny }, arbolObjetivo);
+          const prev = abiertos.find(n => n.x === nx && n.y === ny);
+
+          if (!prev || gNuevo < prev.g) {
+            if (prev) abiertos = abiertos.filter(n => n !== prev);
+            abiertos.push({ x: nx, y: ny, g: gNuevo, h: hNuevo, f: gNuevo + hNuevo, padre: actual });
+          }
+        }
+      }
+
+      costoRutaAStar = solucion ? solucion.costoG : 15;
+      const rutaSet = new Set(solucion ? solucion.ruta.map(p => `${p.x},${p.y}`) : []);
+
+      const mapEl = document.getElementById('astarMap');
+      mapEl.innerHTML = '';
+      for (let y = 0; y < 8; y++) {
+        for (let x = 0; x < 8; x++) {
+          const cell = document.createElement('div');
+          const val = MAPA_TERRENO[y][x];
+          const key = `${x},${y}`;
+
+          cell.className = 'cell ' + (val === 99 ? 'cell-obstaculo' : val === 3 ? 'cell-maleza' : 'cell-sendero');
+          let icono = val === 99 ? '🌊' : val === 3 ? '🌳' : '🌲';
+
+          if (rutaSet.has(key)) {
+            cell.classList.add('cell-ruta');
+            icono = '👣';
+          }
+          if (x === baseGuardabosques.x && y === baseGuardabosques.y) {
+            cell.classList.add('cell-inicio');
+            icono = '🏕️';
+          } else if (x === arbolObjetivo.x && y === arbolObjetivo.y) {
+            cell.classList.add('cell-meta');
+            icono = '🎯';
+          }
+
+          cell.textContent = icono;
+          cell.title = val === 99 ? 'Río/Barranca (Bloqueado)' : `Sector (${x},${y}) - Costo g=${val}`;
+          cell.onclick = () => moverObjetivo(x, y);
+          mapEl.appendChild(cell);
+        }
+      }
+
+      document.getElementById('astarStats').innerHTML = solucion
+        ? `<strong>Costo real g(n):</strong> ${solucion.costoG} | <strong>Pasos:</strong> ${solucion.ruta.length - 1}<br><strong>Nodos evaluados f(n):</strong> ${solucion.nodosExplorados} (vs ${nodosExplorados} totales)`
+        : `<strong>Sin ruta:</strong> Destino rodeado por obstáculos.`;
+    }
+
+    // =========================================================
+    // 4. BÚSQUEDA EVOLUTIVA: ALGORITMO GENÉTICO (AG)
+    // =========================================================
+    function ejecutarAlgoritmoGenetico() {
+      const presupuesto = Math.max(40, Number(document.getElementById('budgetInput').value) || 140);
+      const gravedadCNN = INFO_CLASES[currentClase].gravedad * Math.max(0.5, currentProb);
+      const demandaContagio = 1 + (arbolesRiesgoBFS * 0.08);
+      const costoLogisticoAStar = Math.round(costoRutaAStar * 0.5);
+
+      const POB = 40;
+      const GENS = 60;
+
+      const randomInd = () => [
+        Math.floor(Math.random() * 25) + 1,
+        Math.floor(Math.random() * 35) + 1,
+        Math.floor(Math.random() * 12) + 1
+      ];
+
+      const costoInd = ([t, l, b]) => Math.round(t * 2 + l * 1.5 + b * 6 + costoLogisticoAStar);
+
+      const fitness = (ind) => {
+        const costo = costoInd(ind);
+        if (costo > presupuesto) return 0.01;
+        const [t, l, b] = ind;
+        const eficacia = (t * 3.4 + l * 2.8 + b * 7.5) * gravedadCNN * demandaContagio;
+        return eficacia - (costo * 0.18);
+      };
+
+      let poblacion = Array.from({ length: POB }, randomInd);
+      let fitGen1 = 0;
+
+      for (let g = 0; g < GENS; g++) {
+        poblacion.sort((a, b) => fitness(b) - fitness(a));
+        if (g === 0) fitGen1 = fitness(poblacion[0]);
+
+        const siguiente = poblacion.slice(0, 6);
+
+        while (siguiente.length < POB) {
+          const torneo = () => {
+            const a = poblacion[Math.floor(Math.random() * POB)];
+            const b = poblacion[Math.floor(Math.random() * POB)];
+            return fitness(a) > fitness(b) ? a : b;
+          };
+          const p1 = torneo(), p2 = torneo();
+          const hijo = [p1[0], p2[1], p1[2]];
+
+          if (Math.random() < 0.2) {
+            const idx = Math.floor(Math.random() * 3);
+            hijo[idx] = Math.max(1, hijo[idx] + (Math.random() > 0.5 ? 2 : -2));
+          }
+          siguiente.push(hijo);
+        }
+        poblacion = siguiente;
+      }
+
+      poblacion.sort((a, b) => fitness(b) - fitness(a));
+      const mejor = poblacion[0];
+      const fitGen60 = fitness(mejor);
+
+      document.getElementById('gaMetrics').innerHTML = `
+        <div class="metric-box"><span>Trampas Feromonas</span><strong>${mejor[0]} unid.</strong></div>
+        <div class="metric-box"><span>Control Biológico</span><strong>${mejor[1]} litros</strong></div>
+        <div class="metric-box"><span>Brigadistas</span><strong>${mejor[2]} personas</strong></div>
+        <div class="metric-box"><span>Costo Total (inc. A*)</span><strong>${costoInd(mejor)} / ${presupuesto} cr.</strong></div>
+      `;
+
+      document.getElementById('gaLog').innerHTML = `
+        > CNN: ${currentClase} (${(gravedadCNN * 100).toFixed(0)}% severidad)<br>
+        > BFS: ${arbolesRiesgoBFS} ha en riesgo | A*: +${costoLogisticoAStar} cr. acceso<br>
+        > AG (60 gen): Fitness ${fitGen1.toFixed(1)} → <strong>${fitGen60.toFixed(1)}</strong>
+      `;
+    }
+
+    function moverObjetivo(x, y) {
+      if (MAPA_TERRENO[y][x] === 99) return;
+      if (x === baseGuardabosques.x && y === baseGuardabosques.y) return;
+      arbolObjetivo = { x, y };
+      actualizarPipelineBusqueda();
+    }
+
+    function actualizarPipelineBusqueda() {
+      ejecutarBFS();
+      ejecutarAStar();
+      ejecutarAlgoritmoGenetico();
+    }
+
+    // =========================================================
+    // 5. EVENTOS UI (CARGA NATIVA + DRAG & DROP SEGURO)
+    // =========================================================
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('fileInput');
+    const previewImg = document.getElementById('previewImg');
+
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(evt => {
+      window.addEventListener(evt, e => e.preventDefault(), false);
+      dropzone.addEventListener(evt, e => {
+        e.preventDefault();
+        e.stopPropagation();
+      }, false);
+    });
+
+    ['dragenter', 'dragover'].forEach(evt => {
+      dropzone.addEventListener(evt, () => dropzone.classList.add('dragover'));
+    });
+
+    ['dragleave', 'drop'].forEach(evt => {
+      dropzone.addEventListener(evt, () => dropzone.classList.remove('dragover'));
+    });
+
+    dropzone.addEventListener('drop', e => {
+      const files = e.dataTransfer?.files;
+      if (files && files.length > 0) loadFile(files[0]);
+    });
+
+    fileInput.addEventListener('change', e => {
+      const files = e.target.files;
+      if (files && files.length > 0) {
+        loadFile(files[0]);
+        e.target.value = '';
+      }
+    });
+
+    function loadFile(file) {
+      if (!file.type.startsWith('image/')) {
+        alert('Por favor selecciona un archivo de imagen válido (JPG, PNG o WEBP).');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = e => {
+        previewImg.onload = () => predictImage(previewImg);
+        previewImg.src = e.target.result;
+        document.getElementById('previewBox').style.display = 'flex';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    document.getElementById('bfsDays').onchange = actualizarPipelineBusqueda;
+    document.getElementById('runGaBtn').onclick = ejecutarAlgoritmoGenetico;
+    document.getElementById('resetPosBtn').onclick = () => {
+      arbolObjetivo = { x: 5, y: 4 };
+      actualizarPipelineBusqueda();
+    };
+
+    initModel();
+    actualizarPipelineBusqueda();
+  </script>
+</body>
+</html>
